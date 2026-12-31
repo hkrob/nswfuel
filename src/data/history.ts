@@ -30,6 +30,17 @@ export function windowed(start: string, series: Values[], days: number, maxPoint
   return { start: dayAt(start, from), step, series: out };
 }
 
+/** True when all series together miss 5 points or more in a row, with a price after them. */
+export function hasGap(series: Values[]): boolean {
+  let run = 0;
+  for (let i = 0; i < (series[0]?.length ?? 0); i++) {
+    if (series.every((v) => (v[i] ?? null) === null)) run++;
+    else if (run >= 5) return true;
+    else run = 0;
+  }
+  return false;
+}
+
 /** Latest price, its change over 7 days, and the range of the last year. */
 export function summary(v: Values): { last: number; week: number | null; low: number; high: number } | null {
   let i = v.length - 1;

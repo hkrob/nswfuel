@@ -1,6 +1,6 @@
 {
   "name": "nswfuel",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "NSW Fuel: the cheapest fuel near you in New South Wales, with price history.",
   "private": true,
   "license": "UNLICENSED",

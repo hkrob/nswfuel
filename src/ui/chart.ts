@@ -1,5 +1,5 @@
 import type { Holidays, Values } from '../data/history';
-import { dayAt, daysBetween, niceDay, windowed } from '../data/history';
+import { dayAt, daysBetween, hasGap, niceDay, windowed } from '../data/history';
 import { cents } from '../data/prices';
 import { h, s } from './dom';
 
@@ -67,6 +67,8 @@ export function lineChart(o: ChartOptions): HTMLElement {
     o.series.forEach((q, k) => {
       let d = '', open = false;
       w.series[k].forEach((p, i) => { if (p === null) open = false; else { d += `${open ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p).toFixed(1)}`; open = true; } });
+      // A day alone between two gaps makes no line: it gets a dot.
+      w.series[k].forEach((p, i, v) => { if (p !== null && (v[i - 1] ?? null) === null && (v[i + 1] ?? null) === null) svg.append(s('circle', { cx: x(i), cy: y(p), r: 3, class: 'alone', style: `fill:${q.color}` })); });
       svg.append(s('path', { d, class: 'line', style: `stroke:${q.color}` }));
     });
     cross = s('line', { y1: T, y2: H - B, class: 'cross', visibility: 'hidden' });
@@ -116,6 +118,7 @@ export function lineChart(o: ChartOptions): HTMLElement {
     for (let i = n - 1; i >= 0; i -= every) rows.push(h('tr', null, h('th', { scope: 'row' }, niceDay(dayAt(w.start, i * w.step))), ...w.series.map((v) => h('td', null, v[i] === null ? '–' : cents(v[i]!)))));
     table.append(h('div', { class: 'table-scroll' }, h('table', null, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Day'), ...o.series.map((q) => h('th', { scope: 'col' }, q.name)))), h('tbody', null, ...rows))));
   });
-  root.append(box, marks.length ? h('div', { class: 'chart-note' }, h('span', { class: 'tri' }), 'Public holiday') : '', table);
+  root.append(box, marks.length ? h('div', { class: 'chart-note' }, h('span', { class: 'tri' }), 'Public holiday') : '',
+    hasGap(w.series) ? h('div', { class: 'chart-note' }, "Gap: no data yet. NSW publishes each month's prices the month after.") : '', table);
   return root;
 }
