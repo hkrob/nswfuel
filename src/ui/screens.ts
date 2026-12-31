@@ -6,6 +6,7 @@ import type { Averages, Call, Holidays, Values } from '../data/history';
 import { dayAt, niceDay, signalText, summary, tally, wasRight } from '../data/history';
 import type { Fuel, Row, Sort, Station } from '../data/prices';
 import { ageText, cents, current, FUEL_NAMES, FUELS, nearby, OLD_AFTER, sydneyDay, tiers } from '../data/prices';
+import { isProtected, protect, protectAfterSave } from '../data/protect';
 import type { Theme } from '../data/settings';
 import { RADII, samePlace } from '../data/settings';
 import { lineChart } from './chart';
@@ -238,6 +239,7 @@ export function settingsScreen(app: App): HTMLElement[] {
     chips<Theme>('Theme', [['System', 'Auto'], ['Light', 'Light'], ['Dark', 'Dark'], ['Amoled', 'Black']], app.settings.theme, (theme) => app.set({ theme })),
     app.install ? h('button', { class: 'pill-btn', onclick: () => app.install?.() }, 'Install the app') : h('span'),
     ...carForm(app),
+    savedData(),
     heading('The fill-up signal'),
     h('p', { class: 'para' }, 'Sydney petrol jumps every five or six weeks, then falls slowly. The signal reads where the price is in that cycle and estimates the change over the next 7 days. When it expects less than 3 c, it says nothing. Trends has a scorecard of every signal.'),
     h('p', { class: 'para' }, 'It appears only where it did well on past prices. Tested on 2020 to 2026, only Sydney petrol did. Public holidays are marked on the charts but not used: over ten years, prices did not reliably rise before them.'),
@@ -251,6 +253,22 @@ export function settingsScreen(app: App): HTMLElement[] {
   ];
 }
 
+/** Is the saved data safe from the browser's own clean-up? */
+function savedData(): HTMLElement {
+  const box = h('div', null);
+  const show = (safe: boolean | null, refused = false) => {
+    if (safe === null) return;
+    box.replaceChildren(
+      heading('Saved data'),
+      h('div', { class: 'field' }, h('span', { class: 'grow', role: 'status' }, safe ? 'Protected' : 'Not protected'), safe ? '' : h('button', { class: 'chip sel', onclick: () => void protect().then((ok) => show(ok, !ok)) }, 'Protect')),
+      h('p', { class: 'note small' }, safe ? 'The browser will not delete your places, car and discounts to save space.'
+        : refused ? 'The browser said no. Install the app, or allow persistent storage in the browser\'s settings for this site. Then try again.'
+          : 'The browser can delete your places, car and discounts when the device is low on space.'));
+  };
+  void isProtected().then((safe) => show(safe));
+  return box;
+}
+
 function carForm(app: App): HTMLElement[] {
   const { car } = app.settings;
   const number = (label: string, unit: string, value: number, min: number, max: number, step: number, onPick: (v: number) => void) => {
@@ -259,7 +277,7 @@ function carForm(app: App): HTMLElement[] {
     return h('label', { class: 'field' }, h('span', { class: 'grow' }, label), box, h('span', { class: 'sub unit' }, unit));
   };
   // Read the car again at each change: these fields save without a redraw.
-  const save = (x: Partial<typeof car>, redraw: boolean) => app.set({ car: { ...app.settings.car, ...x } }, redraw);
+  const save = (x: Partial<typeof car>, redraw: boolean) => { app.set({ car: { ...app.settings.car, ...x } }, redraw); void protectAfterSave(); };
   const brand = h('select', { 'aria-label': 'Brand' }, h('option', { value: '' }, 'Brand'), ...brandsOf(app.live?.stations ?? []).filter((b) => !car.off[b]).map((b) => h('option', { value: b }, b)));
   const cut = h('input', { type: 'number', inputmode: 'decimal', min: 0.1, max: 50, step: 0.1, value: 4, 'aria-label': 'Discount, cents a litre' });
   const add = () => {

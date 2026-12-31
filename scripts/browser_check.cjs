@@ -38,6 +38,11 @@ for (const f of ['index.html', ...fs.readdirSync(`${dist}/assets`).filter((x) =>
       if (p === '/signal.json') return route.fulfill({ headers, body: JSON.stringify(SIGNAL) });
       return fs.existsSync(f) ? route.fulfill({ headers, body: fs.readFileSync(f) }) : route.fulfill({ status: 404, headers, body: '' });
     });
+    await ctx.addInitScript(() => {
+      window.asks = 0; window.answer = false; let safe = false;
+      navigator.storage.persisted = async () => safe;
+      navigator.storage.persist = async () => { window.asks++; return (safe = window.answer); };
+    });
     await ctx.addInitScript((t) => { if (!localStorage.getItem('nf.settings')) localStorage.setItem('nf.settings', JSON.stringify({ theme: t })); }, theme);
     const p = await ctx.newPage();
     const bad = [];
@@ -62,7 +67,8 @@ for (const f of ['index.html', ...fs.readdirSync(`${dist}/assets`).filter((x) =>
     await p.waitForSelector('.here-btn', { state: 'visible' });
     await p.click('.here-btn'); await p.waitForSelector('[aria-label^="Place: Map area"]');
     await p.click('[aria-label^="Place:"]'); await p.fill('.search-input', 'parram'); await shot('places');
-    await p.click('.sheet-list .link-row'); await p.click('[aria-label="Save Parramatta"]');
+    await p.click('.sheet-list .link-row'); assert.equal(await p.evaluate(() => window.asks), 0, 'no question before something is saved');
+    await p.click('[aria-label="Save Parramatta"]'); await p.waitForFunction(() => window.asks === 1);
     await p.click('.near-list .row'); await p.waitForSelector('.plot svg');
     await p.click('[aria-label="Save this station"]'); await p.waitForSelector('.plot svg');
     const box = await p.locator('.plot').boundingBox();
@@ -80,6 +86,10 @@ for (const f of ['index.html', ...fs.readdirSync(`${dist}/assets`).filter((x) =>
     await p.fill('[aria-label="Usual fill, L"]', '55'); await p.press('[aria-label="Usual fill, L"]', 'Tab');
     assert.equal(await p.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Fuel use, L/100 km');
     assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('nf.settings')).car), { litres: 55, use: 8, off: { '7-Eleven': 40 } });
+    const protectBtn = p.locator('button:text-is("Protect")');
+    await protectBtn.click(); await p.waitForSelector('text=The browser said no'); await protectBtn.scrollIntoViewIfNeeded(); await shot('protect');
+    assert.equal(await p.evaluate(() => window.asks), 2, 'one automatic question, one from the button');
+    await p.evaluate(() => { window.answer = true; }); await protectBtn.click(); await p.waitForSelector('text=/^Protected$/'); assert.equal(await protectBtn.count(), 0);
     await shot('settings'); await wide('settings');
     state.down = true;
     await p.goto('http://localhost:4180/#/nearby'); await p.reload(); await p.waitForSelector('.near-list .row'); await p.waitForTimeout(300);

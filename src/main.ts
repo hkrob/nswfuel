@@ -6,6 +6,7 @@ import * as feed from './data/feed';
 import type { LatLon } from './data/geo';
 import { inNsw, metres } from './data/geo';
 import { loadSettings, samePlace, saveSettings } from './data/settings';
+import { protectAfterSave } from './data/protect';
 import type { IconName } from './ui/dom';
 import { h, icon, keepFocus } from './ui/dom';
 import { FuelMap } from './ui/map';
@@ -60,11 +61,13 @@ const app: App = {
     const has = app.settings.places.some((x) => samePlace(x, p));
     app.set({ places: has ? app.settings.places.filter((x) => !samePlace(x, p)) : [...app.settings.places, p] });
     if (has) say(`Removed ${p.name}`, 'Undo', () => app.togglePlace(p));
+    else void protectAfterSave();
   },
   toggleStation(s) {
     const has = app.settings.stations.some((x) => x.code === s.code);
     app.set({ stations: has ? app.settings.stations.filter((x) => x.code !== s.code) : [...app.settings.stations, s] });
     if (has) say(`Removed ${s.name}`, 'Undo', () => app.toggleStation(s));
+    else void protectAfterSave();
   },
   locate() {
     if (!navigator.geolocation) { say("This browser can't find your location"); return; }
@@ -145,7 +148,8 @@ addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   app.install = () => { app.install = null; void (e as Event & { prompt(): Promise<void> }).prompt(); draw(); };
 });
-navigator.storage?.persist?.().catch(() => undefined);
+// An installed app is one that Chrome will protect: a good moment, once something is saved.
+addEventListener('appinstalled', () => { if (app.settings.places.length || app.settings.stations.length) void protectAfterSave(); });
 
 if ('serviceWorker' in navigator) {
   const update = registerSW({
