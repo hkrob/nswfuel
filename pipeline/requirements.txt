@@ -1,0 +1,9 @@
+pandas>=2.2
+numpy
+pyarrow
+python-calamine
+scikit-learn
+holidays
+boto3
+requests
+pytest

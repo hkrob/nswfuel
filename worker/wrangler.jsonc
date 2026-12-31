@@ -1,0 +1,12 @@
+{
+  // Copies the NSW price list to R2 every 30 minutes. Secrets: NSW_API_KEY, NSW_API_SECRET.
+  "name": "nswfuel-prices",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["*/30 * * * *"] },
+  "r2_buckets": [{ "binding": "DATA", "bucket_name": "nswfuel" }],
+  // The access token. Not in R2: that bucket is public.
+  "kv_namespaces": [{ "binding": "TOKENS", "id": "3aa20d841dae46d3b6e4d74006ceb228" }]
+}

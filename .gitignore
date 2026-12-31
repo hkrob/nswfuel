@@ -1,0 +1,9 @@
+node_modules/
+dist/
+out/
+state/
+*.log
+__pycache__/
+.pytest_cache/
+.venv/
+.wrangler/
