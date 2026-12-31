@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { areaOf, inNsw } from '../src/data/geo';
-import { ageText, current, nearby, parsePrices, placesOf, searchPlaces, sydneyDay, sydneyTime, tiers, titleCase } from '../src/data/prices';
+import { ageText, current, nearby, parsePrices, placesOf, searchPlaces, sydneyDay, stationName, sydneyTime, tiers, titleCase } from '../src/data/prices';
 
 const now = Date.parse('2026-12-31T00:00:00Z');
 const st = (code: string, address: string, lat = -33.8, lon = 151) => ({ brand: 'BP', code, name: `BP ${code}`, address, location: { latitude: lat, longitude: lon } });
@@ -48,6 +48,7 @@ it('finds places by name, later word and postcode', () => {
 });
 
 it('small helpers', () => {
+  expect(['METRO ROZELLE', 'BP WEST HOXTON', 'U-Go Rozelle'].map(stationName)).toEqual(['Metro Rozelle', 'BP West Hoxton', 'U-Go Rozelle']);
   expect(titleCase("MCGRATHS HILL")).toBe('McGraths Hill');
   expect([ageText(30_000), ageText(12 * 60_000), ageText(3_600_000), ageText(50 * 3_600_000)]).toEqual(['just now', '12 min ago', '1 hour ago', '2 days ago']);
   const t = tiers([1800, 1850, 1900, 1950, 2000]);

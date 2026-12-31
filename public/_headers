@@ -1,0 +1,18 @@
+/index.html
+  Cache-Control: no-cache
+/
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Cache-Control: no-cache
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/fonts/*
+  Cache-Control: public, max-age=2592000
+/*
+  # Where the page may send requests and load images from: our prices, the map, and Cloudflare's visit counter.
+  Content-Security-Policy: connect-src 'self' https://nswfuel-data.robcloud.org https://tile.openstreetmap.org https://cloudflareinsights.com; img-src 'self' data: https://tile.openstreetmap.org; object-src 'none'; base-uri 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(self), camera=(), microphone=()

@@ -46,6 +46,9 @@ export const sydneyDay = (t: number) => new Intl.DateTimeFormat('en-CA', { timeZ
 
 export const titleCase = (s: string) => s.toLowerCase().replace(/(^|[\s\-'(])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase()).replace(/\bMc([a-z])/g, (_, c: string) => `Mc${c.toUpperCase()}`);
 
+/** "METRO ROZELLE" reads as "Metro Rozelle", "BP WEST HOXTON" as "BP West Hoxton". Names in mixed case stay as they are. */
+export const stationName = (s: string) => (s !== s.toUpperCase() ? s : s.split(' ').map((w) => (w.replace(/[^A-Z]/g, '').length > 3 ? titleCase(w) : w)).join(' ')).trim();
+
 function suburbOf(address: string): [string, number] {
   const m = /([^,]*?)\s*,?\s+(?:NSW|ACT)\s+(\d{4})\s*$/i.exec(address);
   if (!m) return ['', Number(/\b(\d{4})\s*$/.exec(address)?.[1] ?? 0)];
@@ -58,7 +61,7 @@ export function parsePrices(body: Body): Station[] {
   for (const s of body.stations) {
     const [suburb, pc] = suburbOf(s.address);
     if (!s.location?.latitude || !s.location.longitude) continue;
-    by.set(s.code, { code: s.code, name: s.name, brand: s.brand, address: s.address, suburb, pc, lat: s.location.latitude, lon: s.location.longitude, prices: {} });
+    by.set(s.code, { code: s.code, name: stationName(s.name), brand: s.brand, address: s.address, suburb, pc, lat: s.location.latitude, lon: s.location.longitude, prices: {} });
   }
   for (const x of body.prices) {
     const s = by.get(x.stationcode);

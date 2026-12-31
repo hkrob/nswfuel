@@ -1,1 +1,44 @@
-# nswfuel
+# NSW Fuel
+
+The cheapest petrol and diesel near you in New South Wales, as an installable web app: https://nswfuel.robcloud.org
+
+- **Nearby:** map and list by price, around you or a suburb.
+- **Station:** all fuels, directions, and daily prices for two years.
+- **Trends:** daily averages since August 2016, by area, brand and fuel.
+- **Signal:** "Fill up now" or "Wait", from Sydney's price cycle. Shown only where it passed a test on past prices.
+
+## How it works
+
+| Part | What it does |
+|---|---|
+| `src/` | The app: TypeScript, Vite, Leaflet. Cloudflare Pages builds it on every push to `main`. |
+| `worker/` | Worker `nswfuel-prices`: copies the NSW price list to R2 every 30 minutes. |
+| `pipeline/` | Nightly GitHub job: monthly NSW files and our daily snapshots in, history and signal files out. |
+| R2 bucket `nswfuel` | The data, public at `https://nswfuel-data.robcloud.org`. |
+
+The design and the evidence for the signal are in `docs/superpowers/specs/`.
+
+## Set-up
+
+1. Register at [api.nsw.gov.au](https://api.nsw.gov.au/Product/Index/22), create an app and subscribe it to the Fuel API.
+2. Cloudflare dashboard, Workers, `nswfuel-prices`, Settings, Variables and Secrets: add the **secrets** `NSW_API_KEY` and `NSW_API_SECRET`.
+3. Cloudflare dashboard, R2, API tokens: create a token with *Object Read & Write* on the bucket `nswfuel` only.
+4. GitHub, this repo, Settings, Secrets and variables, Actions: add the **secrets** `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, and the **variable** `R2_ACCOUNT_ID`.
+5. GitHub, Actions, *Nightly history*, Run workflow. The first run reads ten years of files and takes a few minutes.
+
+## Develop
+
+```sh
+npm install
+npm run dev
+npm test                                          # app and Worker
+pip install -r pipeline/requirements.txt openpyxl
+python -m pytest pipeline
+python pipeline/build.py --local out              # real history into out/; needs out/live/latest.json for the station files
+npm run build && node scripts/browser_check.cjs out shots   # needs Playwright
+cd worker && npx wrangler deploy                  # after a change to the Worker
+```
+
+A new host the app reads from must be added to the Content-Security-Policy in `public/_headers`.
+
+Data: NSW Government, FuelCheck, Creative Commons Attribution Share-Alike. Map: © OpenStreetMap contributors.
