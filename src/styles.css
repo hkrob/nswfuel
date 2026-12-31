@@ -150,6 +150,7 @@ nav { display: flex; padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); }
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 14px; }
 th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--shade); white-space: nowrap; font-weight: 400; }
 th:first-child { text-align: left; } thead th { color: var(--subtext); font-size: 12px; font-weight: 700; }
+.score { padding: 0 16px 8px; } .score + .score { padding-top: 12px; }
 .saved-row { display: flex; align-items: center; padding-right: 8px; }
 .saved-row .row { min-width: 0; padding-right: 4px; }
 .note, .para { padding: 8px 24px; line-height: 21px; }

@@ -1,6 +1,7 @@
 """Where the files live: the R2 bucket, or a folder for local runs."""
 import os
 import pathlib
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 TYPES = {'.json': 'application/json; charset=utf-8', '.parquet': 'application/octet-stream'}
@@ -18,6 +19,10 @@ class Folder:
         p = self.root / key
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(body)
+
+    def age_hours(self, key: str) -> float | None:
+        p = self.root / key
+        return (time.time() - p.stat().st_mtime) / 3600 if p.exists() else None
 
     def list(self, prefix: str) -> list[str]:
         return sorted(str(p.relative_to(self.root)) for p in (self.root / prefix).glob('*') if p.is_file())
@@ -44,6 +49,10 @@ class R2:
 
     def put(self, key, body):
         self.s3.put_object(Bucket=self.bucket, Key=key, Body=body, ContentType=TYPES[pathlib.Path(key).suffix], CacheControl='public, max-age=3600')
+
+    def age_hours(self, key):
+        found = self.s3.list_objects_v2(Bucket=self.bucket, Prefix=key, MaxKeys=1).get('Contents')
+        return (time.time() - found[0]['LastModified'].timestamp()) / 3600 if found and found[0]['Key'] == key else None
 
     def list(self, prefix):
         pages = self.s3.get_paginator('list_objects_v2').paginate(Bucket=self.bucket, Prefix=prefix)

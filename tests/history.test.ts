@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { SignalFile } from '../src/data/history';
-import { signalText, summary, windowed } from '../src/data/history';
+import type { Call } from '../src/data/history';
+import { signalText, summary, tally, windowed } from '../src/data/history';
 import { clean } from '../src/data/settings';
 
 const file = (signal: 'up' | 'down' | 'flat', change: number): SignalFile => ({ asOf: '2026-12-30', areas: { Sydney: { petrol: { signal, change, right: { up: 0.82, down: 0.93 }, direction: 0.86 } } } });
@@ -8,7 +9,7 @@ const file = (signal: 'up' | 'down' | 'flat', change: number): SignalFile => ({ 
 it('says what to do and how often it was right', () => {
   expect(signalText(file('up', 84), 'Sydney', 'U91', '2026-12-31')).toEqual({ kind: 'up', title: 'Fill up now', body: 'Sydney petrol will probably rise about 8 c in the next 7 days. Past calls like this were right 82% of the time.' });
   expect(signalText(file('down', -60), 'Sydney', 'E10', '2026-12-31')!.title).toBe('Wait if you can');
-  expect(signalText(file('flat', 5), 'Sydney', 'P98', '2026-12-31')!.body).not.toContain('%');
+  expect(signalText(file('flat', 5), 'Sydney', 'P98', '2026-12-31')).toBeNull();
 });
 it('says nothing without a tested or recent signal', () => {
   expect(signalText(file('up', 84), 'Sydney', 'U91', '2027-01-02')).toBeNull();
@@ -27,4 +28,10 @@ it('sums up a series', () => {
 });
 it('survives damaged settings', () => {
   expect(clean({ fuel: 'X' as never, place: { name: 'a' } as never, places: 'no' as never })).toMatchObject({ fuel: 'U91', place: { name: 'Sydney' }, places: [], stations: [] });
+});
+
+it('counts finished calls only, each against its own direction', () => {
+  const calls: Call[] = [['2027-01-05', 'up', 40, 12], ['2027-01-06', 'up', 40, 0], ['2027-01-07', 'up', 40, null], ['2027-01-08', 'down', -40, -5], ['2027-01-09', 'flat', 3, 90]];
+  expect(tally(calls, 'up')).toEqual({ done: 2, right: 1 });
+  expect(tally(calls, 'down')).toEqual({ done: 1, right: 1 });
 });

@@ -2,6 +2,8 @@
  * Every 30 minutes: get all NSW fuel prices once, and save them for everyone. The body is saved as it came, not
  * parsed, to stay inside the free plan's 10 ms of CPU. 48 calls a day, about 1,490 a month, of the free 2,500.
  */
+import { LAST_ERROR, watch } from './watch.js';
+
 const API = 'https://api.onegov.nsw.gov.au';
 const TOKEN = 'token';
 
@@ -55,5 +57,13 @@ export async function run(env, now) {
 }
 
 export default {
-  async scheduled(event, env) { await run(env, new Date(event.scheduledTime)); },
+  async scheduled(event, env) {
+    const now = new Date(event.scheduledTime);
+    // First, and apart from the prices: neither can stop the other.
+    try { await watch(env, now); } catch (e) { console.error(`Alert check failed: ${e.message}`); }
+    try { await run(env, now); } catch (e) {
+      await env.TOKENS.put(LAST_ERROR, `${now.toISOString()} ${e.message}`);
+      throw e;
+    }
+  },
 };

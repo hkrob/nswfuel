@@ -42,16 +42,26 @@ export function summary(v: Values): { last: number; week: number | null; low: nu
 }
 
 const GROUP: Partial<Record<Fuel, 'petrol' | 'diesel'>> = { E10: 'petrol', U91: 'petrol', P95: 'petrol', P98: 'petrol', DL: 'diesel', PDL: 'diesel' };
-export interface SignalText { kind: 'up' | 'down' | 'flat'; title: string; body: string }
-/** What to tell the driver, or null when there is no tested signal here or it is more than 2 days old. */
+export interface SignalText { kind: 'up' | 'down'; title: string; body: string }
+/** What to tell the driver, or null when there is no tested signal here or it is more than 2 days old.
+ * Null for 'flat' too: it means "no idea", not "no change". On past prices, the price then stayed within 3 c only 29% of the time. */
 export function signalText(f: SignalFile | null, area: string, fuel: Fuel, today: string): SignalText | null {
   const g = GROUP[fuel];
   const s = g && f?.areas[area]?.[g];
-  if (!f || !s || daysBetween(f.asOf, today) > 2) return null;
+  if (!f || !s || s.signal === 'flat' || daysBetween(f.asOf, today) > 2) return null;
   const c = Math.round(Math.abs(s.change) / 10);
-  const right = s.signal === 'flat' ? null : s.right[s.signal];
+  const right = s.right[s.signal];
   const proof = right ? ` Past calls like this were right ${Math.round(right * 100)}% of the time.` : '';
   if (s.signal === 'up') return { kind: 'up', title: 'Fill up now', body: `${area} ${g} will probably rise about ${c} c in the next 7 days.${proof}` };
-  if (s.signal === 'down') return { kind: 'down', title: 'Wait if you can', body: `${area} ${g} will probably fall about ${c} c in the next 7 days.${proof}` };
-  return { kind: 'flat', title: 'No clear change', body: `${area} ${g} will probably stay within 3 c in the next 7 days.` };
+  return { kind: 'down', title: 'Wait if you can', body: `${area} ${g} will probably fall about ${c} c in the next 7 days.${proof}` };
+}
+
+/** [day, signal, expected change, real change after 7 days or null]. */
+export type Call = [string, 'up' | 'down' | 'flat', number, number | null];
+export interface ScorecardFile { areas: Record<string, { petrol?: Call[]; diesel?: Call[] }> }
+export const wasRight = ([, kind, , real]: Call) => real !== null && (kind === 'up' ? real > 0 : real < 0);
+/** How many finished calls of one kind there are, and how many were right. The same rule as backtest in pipeline/signal_model.py. */
+export function tally(calls: Call[], kind: 'up' | 'down'): { done: number; right: number } {
+  const done = calls.filter((c) => c[1] === kind && c[3] !== null);
+  return { done: done.length, right: done.filter(wasRight).length };
 }

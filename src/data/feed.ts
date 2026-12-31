@@ -1,6 +1,6 @@
 import type { UsualFile } from './cost';
 import { idb } from './kv';
-import type { Averages, Holidays, SignalFile, StationHistory } from './history';
+import type { Averages, Holidays, ScorecardFile, SignalFile, StationHistory } from './history';
 import type { Fuel, Station } from './prices';
 import { parsePrices } from './prices';
 
@@ -43,4 +43,5 @@ export const averages = (f: Fuel) => once<Averages>(`history/avg-${f}.json`);
 export const usual = (f: Fuel) => once<UsualFile>(`history/usual-${f}.json`);
 export const stationHistory = (code: string) => once<StationHistory>(`history/station/${encodeURIComponent(code)}.json`);
 export const holidays = () => once<Holidays>('holidays.json').then((x) => x ?? [], () => [] as Holidays);
+export const scorecard = () => once<ScorecardFile>('scorecard.json');
 export const signals = () => once<SignalFile>('signal.json').catch(() => null);

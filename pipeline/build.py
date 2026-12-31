@@ -22,6 +22,7 @@ import numpy as np
 import pandas as pd
 import requests
 
+import scorecard
 import signal_model
 from parse import read_month
 from series import daily_close, fill, mean_of, merge_state, snapshot_rows, to_json
@@ -34,6 +35,7 @@ MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 
 GROUPS = {'petrol': ['E10', 'U91', 'P95', 'P98'], 'diesel': ['DL', 'PDL']}
 STATION_DAYS = 731
 RETEST_DAYS = 30
+LIVE_HOURS = 3
 BRANDS = {'Ampol Foodary': 'Ampol', 'EG Ampol': 'Ampol', 'Coles Express': 'Reddy Express'}
 
 
@@ -191,6 +193,16 @@ def run(store):
             if change is not None:
                 signals.setdefault(a, {})[g] = {'signal': signal_model.decide(change), 'change': round(change), 'right': t['right'], 'direction': round(t['direction'], 3)}
     lap('signals done')
+    log = json.loads(store.get('state/signal-log.json') or b'{}')
+    for a, x in signals.items():
+        for g, s in x.items():
+            scorecard.record(log, f'{a}|{g}', str(end.date()), s['change'], today)
+    cards: dict[str, dict] = {}
+    for k, calls in log.items():
+        a, g = k.split('|')
+        if (a, g) in jobs:
+            cards.setdefault(a, {})[g] = scorecard.results(calls, pd.concat([w.mean(axis=1) for w in jobs[a, g]], axis=1).mean(axis=1, skipna=False), seen)
+    out['scorecard.json'] = dump({'areas': cards})
     start = str(days[-STATION_DAYS:][0].date())
     for code, fuels in per_station.items():
         out[f'history/station/{code}.json'] = dump({'start': start, 'fuels': fuels})
@@ -203,6 +215,7 @@ def run(store):
             print(k, {x: (round(v, 2) if isinstance(v, float) else v) for x, v in r.items()})
     if 'history/avg-U91.json' not in out:
         raise SystemExit('No U91 averages: nothing uploaded')
+    store.put('state/signal-log.json', dump(log))
     store.put_all(out)
     lap(f'{len(out)} files, {sum(map(len, out.values())) / 1e6:.1f} MB; signals: { {a: {f: v["signal"] for f, v in x.items()} for a, x in signals.items()} }')
 
@@ -211,4 +224,8 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('--local')
     a = p.parse_args()
-    run(Folder(a.local) if a.local else R2())
+    where = Folder(a.local) if a.local else R2()
+    run(where)
+    # The price Worker watches this job, and this job watches the Worker: a red run makes GitHub send an email.
+    if not a.local and ((age := where.age_hours('live/latest.json')) is None or age > LIVE_HOURS):
+        raise SystemExit(f'The history is published, but the live prices are {"missing" if age is None else f"{age:.0f} hours old"}: check the Worker nswfuel-prices')

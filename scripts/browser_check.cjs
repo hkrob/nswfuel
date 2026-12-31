@@ -17,6 +17,7 @@ const server = http.createServer((q, r) => {
 });
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(new Date());
 const SIGNAL = { asOf: today, areas: { Sydney: { petrol: { signal: 'up', change: 84, right: { up: 0.82, down: 0.93 }, direction: 0.86 } } } };
+const SCORES = { areas: { Sydney: { petrol: [['2027-01-05', 'down', -62, -80], ['2027-01-06', 'flat', -11, 40], ['2027-01-07', 'up', 45, -12], ['2027-01-08', 'up', 84, 91], ['2027-01-16', 'up', 60, null]] } } };
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
@@ -29,6 +30,7 @@ const SIGNAL = { asOf: today, areas: { Sydney: { petrol: { signal: 'up', change:
       const p = new URL(route.request().url()).pathname, f = path.join(data, p);
       if (state.down) return route.abort();
       const headers = { 'access-control-allow-origin': '*', 'content-type': 'application/json', 'last-modified': new Date(Date.now() - 12 * 60_000).toUTCString() };
+      if (p === '/scorecard.json') return route.fulfill({ headers, body: JSON.stringify(SCORES) });
       if (p === '/signal.json') return route.fulfill({ headers, body: JSON.stringify(SIGNAL) });
       return fs.existsSync(f) ? route.fulfill({ headers, body: fs.readFileSync(f) }) : route.fulfill({ status: 404, headers, body: '' });
     });
@@ -63,8 +65,11 @@ const SIGNAL = { asOf: today, areas: { Sydney: { petrol: { signal: 'up', change:
     await p.mouse.move(box.x + box.width * 0.6, box.y + 80); assert.ok(await p.isVisible('.tip')); await shot('station'); await wide('station');
     await p.click('[aria-label="Back"]'); await p.waitForSelector('.near-list .row');
     await p.click('nav >> text=Trends'); await p.waitForSelector('.plot svg'); await p.waitForTimeout(200); await shot('trends'); await wide('trends');
+    await p.waitForSelector('.score'); assert.deepEqual(await p.$$eval('.score', (e) => e.map((x) => [...x.querySelectorAll('tbody tr')].map((r) => r.lastChild.textContent))), [['82%', '93%'], ['waiting', '✓ right', '✗ wrong', '✓ right']]);
+    assert.equal(await p.textContent('.score tbody td'), '1 of 2');
+    await p.locator('.score').last().scrollIntoViewIfNeeded(); await shot('score'); await wide('score');
     await p.click('text=Brands in Sydney'); await p.waitForSelector('.key-chip'); await p.click('.chip:text-is("All")'); await p.waitForTimeout(400); await shot('brands');
-    await p.click('text=Fuels in Sydney'); await p.waitForTimeout(600); assert.equal(await p.locator('.key-chip').count(), 5); await p.click('summary'); await p.waitForSelector('tbody tr'); assert.ok(await p.locator('tbody tr').count() > 20); await shot('fuels');
+    await p.click('text=Fuels in Sydney'); await p.waitForTimeout(600); assert.equal(await p.locator('.key-chip').count(), 5); await p.click('summary'); await p.waitForSelector('.table tbody tr'); assert.ok(await p.locator('.table tbody tr').count() > 20); await shot('fuels');
     await p.click('nav >> text=Saved'); await p.waitForSelector('.saved-row'); assert.equal(await p.locator('.saved-row').count(), 2); await shot('saved'); await wide('saved');
     await p.click('nav >> text=Nearby'); await p.click('[aria-label="Settings"]'); await p.waitForSelector('.para');
     await p.selectOption('[aria-label="Brand"]', '7-Eleven'); await p.click('text=Add'); await p.waitForSelector('[aria-label="Remove 7-Eleven discount"]');

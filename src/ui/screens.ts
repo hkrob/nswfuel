@@ -2,8 +2,8 @@ import type { App } from '../app';
 import { brandsOf, dollars, fillCost, usualDiff, usuallyCheap, usualText } from '../data/cost';
 import * as feed from '../data/feed';
 import { AREAS, areaOf, directionsUrl, distanceLabel, metres } from '../data/geo';
-import type { Averages, Holidays, Values } from '../data/history';
-import { dayAt, niceDay, signalText, summary } from '../data/history';
+import type { Averages, Call, Holidays, Values } from '../data/history';
+import { dayAt, niceDay, signalText, summary, tally, wasRight } from '../data/history';
 import type { Fuel, Row, Sort, Station } from '../data/prices';
 import { ageText, cents, current, FUEL_NAMES, FUELS, nearby, OLD_AFTER, sydneyDay, tiers } from '../data/prices';
 import type { Theme } from '../data/settings';
@@ -174,7 +174,29 @@ export function trendsScreen(app: App): HTMLElement[] {
     chips('Period', [[31, '1M'], [183, '6M'], [365, '1Y'], [1826, '5Y'], [LONG, 'All']], ui.tDays, (d) => { ui.tDays = d; app.draw(); }),
     chips('Compare', [['areas', 'Areas'], ['brands', 'Brands in Sydney'], ['fuels', 'Fuels in Sydney']], ui.by, (b) => { ui.by = b as typeof ui.by; ui.off = new Set(); if (b === 'brands') ui.off = new Set(HIDE_FIRST); app.draw(); }),
     body,
+    scorecard(app),
   ];
+}
+
+const SAID = { up: 'Fill up now', down: 'Wait' } as const;
+const signed = (x: number) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${cents(Math.abs(x))}`;
+/** Was the signal right? Only days on which the app showed one. */
+function scorecard(app: App): HTMLElement {
+  const box = h('div', null);
+  void feed.scorecard().then((f) => {
+    const calls = (f?.areas.Sydney?.petrol ?? []).filter((c): c is Call => c[1] !== 'flat');
+    const tested = app.signal?.areas.Sydney?.petrol?.right;
+    const pct = (x: number | null | undefined) => (x ? `${Math.round(x * 100)}%` : '–');
+    const line = (kind: 'up' | 'down') => { const t = tally(calls, kind); return h('tr', null, h('th', { scope: 'row' }, SAID[kind]), h('td', null, t.done ? `${t.right} of ${t.done}` : '–'), h('td', null, pct(tested?.[kind]))); };
+    const row = (c: Call) => h('tr', null, h('th', { scope: 'row' }, niceDay(c[0], false)), h('td', null, SAID[c[1] as 'up' | 'down']), h('td', null, signed(c[2])), h('td', null, c[3] === null ? '–' : signed(c[3])), h('td', null, c[3] === null ? 'waiting' : wasRight(c) ? '✓ right' : '✗ wrong'));
+    const table = (head: string[], rows: HTMLElement[]) => h('div', { class: 'table-scroll score' }, h('table', null, h('thead', null, h('tr', null, ...head.map((x) => h('th', { scope: 'col' }, x)))), h('tbody', null, ...rows)));
+    box.replaceChildren(
+      heading('Signal scorecard, Sydney petrol'),
+      table(['Signal', 'Right so far', 'In tests'], [line('up'), line('down')]),
+      calls.length ? table(['Day', 'Signal', 'Expected', 'Real', ''], calls.slice(-10).reverse().map(row)) : h('p', { class: 'note' }, 'No signals shown yet. A result comes 7 days after each one.'),
+      h('p', { class: 'note small' }, 'Each day with a signal counts once. Change of the average price in 7 days, in cents a litre. In tests: 2020 to 2026, on past prices.'));
+  }, () => undefined);
+  return box;
 }
 /** Eight brand lines at once are a tangle: start with the biggest few. */
 const HIDE_FIRST = ['Metro Fuel', 'Shell', 'Speedway', 'Mobil', 'United', 'Budget', 'Pearl Energy', 'Liberty', 'Enhance', 'Caltex'];
@@ -217,7 +239,7 @@ export function settingsScreen(app: App): HTMLElement[] {
     app.install ? h('button', { class: 'pill-btn', onclick: () => app.install?.() }, 'Install the app') : h('span'),
     ...carForm(app),
     heading('The fill-up signal'),
-    h('p', { class: 'para' }, 'Sydney petrol jumps every five or six weeks, then falls slowly. The signal reads where the price is in that cycle and estimates the change over the next 7 days. It is an estimate, not a promise.'),
+    h('p', { class: 'para' }, 'Sydney petrol jumps every five or six weeks, then falls slowly. The signal reads where the price is in that cycle and estimates the change over the next 7 days. When it expects less than 3 c, it says nothing. Trends has a scorecard of every signal.'),
     h('p', { class: 'para' }, 'It appears only where it did well on past prices. Tested on 2020 to 2026, only Sydney petrol did. Public holidays are marked on the charts but not used: over ten years, prices did not reliably rise before them.'),
     heading('Best value and usually cheap'),
     h('p', { class: 'para' }, 'Best value adds the fuel you burn to get there and back from the place you chose. It takes the road as 1.3 times the straight line.'),
