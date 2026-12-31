@@ -18,6 +18,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import holidays
+import numpy as np
 import pandas as pd
 import requests
 
@@ -26,6 +27,7 @@ from parse import read_month
 from series import daily_close, fill, mean_of, merge_state, snapshot_rows, to_json
 from stations import AREAS, area_of, match
 from store import R2, Folder
+from usual import DAYS, KM, neighbours, usual
 
 DATASET = 'https://data.nsw.gov.au/data/api/3/action/package_show?id=a97a46fc-2bdd-4b90-ac7f-0cb1e8d7ac3b'
 MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
@@ -141,6 +143,7 @@ def run(store):
     stations = [s for s in live['stations'] if s['code'] in selling]
     recent = d[d['day'] > end - pd.Timedelta(days=STATION_DAYS)]
     codes = match(stations, recent.drop_duplicates(['name', 'addr'], keep='last'))
+    at = {s['code']: (s['location']['latitude'], s['location']['longitude']) for s in stations}
     lap(f'{len(codes)} of {len(stations)} live stations matched to their history')
 
     tests = json.loads(store.get('state/backtest.json') or b'{}')
@@ -162,6 +165,11 @@ def run(store):
         areas = {a: clean(mean_of(x)) for a, x in by_area.items() if x.shape[1] and x.notna().sum(axis=1).max() >= 5}
         if areas:
             out[f'history/avg-{fuel}.json'] = dump({'start': str(days[0].date()), 'areas': areas, 'brands': {b: clean(mean_of(sydney[[k for k in sydney.columns if brand[k] == b]])) for b in top}})
+        near = w[[k for k in w.columns if k in codes]].where(seen, axis=0).iloc[-DAYS:]
+        if near.shape[1]:
+            lat, lon = np.array([at[codes[k]] for k in near.columns], dtype=float).T
+            score = usual(near, neighbours(lat, lon))
+            out[f'history/usual-{fuel}.json'] = dump({'asOf': str(end.date()), 'days': DAYS, 'km': KM, 'stations': {codes[k]: round(v) for k, v in score.items()}})
         mine = one[one['key'].isin(codes) & (one['day'] > days[-1] - pd.Timedelta(days=STATION_DAYS + 90))]
         if len(mine):
             each = mine.pivot(index='day', columns='key', values='p').reindex(days[-STATION_DAYS - 90:]).ffill(limit=90).where(seen, axis=0).iloc[-STATION_DAYS:]

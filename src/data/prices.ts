@@ -1,3 +1,5 @@
+import type { Car } from './cost';
+import { CAR, fillCost } from './cost';
 import type { LatLon } from './geo';
 import { metres } from './geo';
 
@@ -11,8 +13,9 @@ export const FUEL_NAMES: Record<Fuel, string> = {
 export interface Price { p: number; t: number }
 export interface Station extends LatLon { code: string; name: string; brand: string; address: string; suburb: string; pc: number; prices: Partial<Record<Fuel, Price>> }
 export interface Place extends LatLon { name: string; pc: number }
-export interface Row { s: Station; p: number; t: number; d: number }
-export type Sort = 'price' | 'distance';
+/** cost: dollars for a fill, with the drive. */
+export interface Row { s: Station; p: number; t: number; d: number; cost: number }
+export type Sort = 'cost' | 'price' | 'distance';
 
 const DAY = 86_400_000;
 /** Some listed prices are years old. After this long, a price is not shown as a price at all. */
@@ -79,7 +82,7 @@ export function current(s: Station | undefined, fuel: Fuel, now: number): Price 
   return x && now - x.t <= HIDE_AFTER ? x : null;
 }
 
-export function nearby(stations: Station[], fuel: Fuel, from: LatLon, km: number, sort: Sort, now: number): Row[] {
+export function nearby(stations: Station[], fuel: Fuel, from: LatLon, km: number, sort: Sort, now: number, car: Car = CAR): Row[] {
   const rows: Row[] = [];
   const box = km / 111 / 0.8; // A cheap first cut: NSW lies between 28 and 38 degrees south.
   for (const s of stations) {
@@ -87,8 +90,9 @@ export function nearby(stations: Station[], fuel: Fuel, from: LatLon, km: number
     const x = current(s, fuel, now);
     if (!x) continue;
     const d = metres(from, s);
-    if (d <= km * 1000) rows.push({ s, p: x.p, t: x.t, d });
+    if (d <= km * 1000) rows.push({ s, p: x.p, t: x.t, d, cost: fillCost(car, s.brand, x.p, d) });
   }
+  if (sort === 'cost') return rows.sort((a, b) => a.cost - b.cost || a.d - b.d);
   return rows.sort(sort === 'price' ? (a, b) => a.p - b.p || a.d - b.d : (a, b) => a.d - b.d || a.p - b.p);
 }
 

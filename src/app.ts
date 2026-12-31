@@ -1,3 +1,4 @@
+import type { UsualFiles } from './data/cost';
 import type { Live } from './data/feed';
 import type { SignalFile } from './data/history';
 import type { Place } from './data/prices';
@@ -11,8 +12,10 @@ export interface App {
   /** The last request for prices failed: what is on screen is the saved copy. */
   failed: boolean;
   signal: SignalFile | null;
+  usual: UsualFiles;
   install: (() => void) | null;
-  set(s: Partial<Settings>): void;
+  /** redraw false: for a form field, which must stay where it is while someone types. */
+  set(s: Partial<Settings>, redraw?: boolean): void;
   setPlace(p: Place): void;
   togglePlace(p: Place): void;
   toggleStation(s: SavedStation): void;

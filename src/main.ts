@@ -52,8 +52,9 @@ const app: App = {
   live: null,
   failed: false,
   signal: null,
+  usual: {},
   install: null,
-  set(s) { app.settings = { ...app.settings, ...s }; saveSettings(app.settings); app.draw(); },
+  set(s, redraw = true) { app.settings = { ...app.settings, ...s }; saveSettings(app.settings); if (redraw) app.draw(); },
   setPlace(place) { moved = null; list.scrollTop = listTop = 0; app.set({ place }); },
   togglePlace(p) {
     const has = app.settings.places.some((x) => samePlace(x, p));
@@ -103,6 +104,8 @@ const draw = keepFocus(root, () => {
   const r = route(), code = onStation();
   const tab: Tab = code ? 'nearby' : (['trends', 'saved', 'settings'] as const).find((t) => t === r) ?? 'nearby';
   nav.replaceChildren(...TABS.map(([t, name, i]) => h('button', { class: t === tab && !code ? 'nav-item sel' : 'nav-item', 'aria-current': t === tab && !code ? 'page' : undefined, onclick: () => goTo(t) }, h('span', { class: 'nav-pill' }, icon(i)), name)));
+  const { fuel } = app.settings;
+  if (!app.usual[fuel]) void feed.usual(fuel).then((u) => { if (u && !app.usual[fuel]) { app.usual[fuel] = u; if (route() === 'nearby') app.draw(); } }, () => undefined);
   const isNear = tab === 'nearby' && !code;
   near.hidden = !isNear;
   page.hidden = isNear;

@@ -1,9 +1,10 @@
 import type { App } from '../app';
+import { brandsOf, dollars, fillCost, usualDiff, usuallyCheap, usualText } from '../data/cost';
 import * as feed from '../data/feed';
 import { AREAS, areaOf, directionsUrl, distanceLabel, metres } from '../data/geo';
 import type { Averages, Holidays, Values } from '../data/history';
 import { dayAt, niceDay, signalText, summary } from '../data/history';
-import type { Fuel, Row, Station } from '../data/prices';
+import type { Fuel, Row, Sort, Station } from '../data/prices';
 import { ageText, cents, current, FUEL_NAMES, FUELS, nearby, OLD_AFTER, sydneyDay, tiers } from '../data/prices';
 import type { Theme } from '../data/settings';
 import { RADII, samePlace } from '../data/settings';
@@ -30,14 +31,18 @@ export function freshness(app: App): HTMLElement {
   return h('span', { class: late ? 'fresh late' : 'fresh' }, `${late ? 'Old prices: updated' : 'Updated'} ${ageText(age)}${app.failed ? ' · offline' : ''}`);
 }
 
-function priceRow(app: App, r: Row, tier: string, far = true): HTMLElement {
+function priceRow(app: App, r: Row, tier: string): HTMLElement {
+  const x = usualDiff(app.usual[app.settings.fuel], r.s.code, sydneyDay(Date.now()));
+  const cheap = usuallyCheap(x);
   return h('button', { class: 'row', onclick: () => app.open(r.s.code) },
     h('span', { class: `price ${tier}` }, cents(r.p)),
-    h('span', { class: 'grow' }, h('span', { class: 'name' }, r.s.name), h('span', { class: 'sub' }, [r.s.suburb, old(r.t) ? `reported ${ageText(Date.now() - r.t)}` : ''].filter(Boolean).join(' · '))),
-    far && h('span', { class: 'dist' }, distanceLabel(r.d)));
+    h('span', { class: 'grow' }, h('span', { class: 'name' }, r.s.name), h('span', { class: 'sub' }, [r.s.suburb, r.s.brand === 'Costco' ? 'members only' : '', old(r.t) ? `reported ${ageText(Date.now() - r.t)}` : ''].filter(Boolean).join(' · ')), cheap && h('span', { class: 'sub good' }, `Usually ${Math.round(-x! / 10)} c cheaper`)),
+    h('span', { class: 'dist' }, h('b', null, dollars(r.cost)), h('span', { class: 'sub' }, distanceLabel(r.d))));
 }
 
 // ---------------------------------------------------------------- Nearby
+
+const SORTS: Record<Sort, { name: string; next: Sort }> = { cost: { name: 'Best value', next: 'price' }, price: { name: 'Lowest price', next: 'distance' }, distance: { name: 'Closest', next: 'cost' } };
 
 export function nearbyTop(app: App): HTMLElement[] {
   const { place, places } = app.settings;
@@ -53,15 +58,18 @@ export function nearbyTop(app: App): HTMLElement[] {
 export function nearbyList(app: App): HTMLElement[] {
   const { settings: o } = app;
   if (!app.live) return app.failed ? [empty('No prices yet', "Couldn't get the price list. Check your connection.", 'Try again', () => void app.refresh())] : [skeleton()];
-  const rows = nearby(app.live.stations, o.fuel, o.place, o.radius, o.sort, Date.now());
+  const rows = nearby(app.live.stations, o.fuel, o.place, o.radius, o.sort, Date.now(), o.car);
+  const closest = rows.reduce<Row | null>((a, r) => (!a || r.d < a.d ? r : a), null);
+  const saves = o.sort === 'cost' && closest ? closest.cost - rows[0].cost : 0;
   const tier = tiers(rows.map((r) => r.p));
   const area = areaOf(o.place.pc || nearest(app.live.stations, o.place)?.pc || 0);
   const sig = signalText(app.signal, area, o.fuel, sydneyDay(Date.now()));
   return [
     sig ? h('button', { class: `signal ${sig.kind}`, onclick: () => app.go('trends') }, h('span', { class: 'signal-icon' }, icon(sig.kind)), h('span', { class: 'grow' }, h('b', null, sig.title), h('span', { class: 'sub' }, sig.body))) : h('span'),
     h('div', { class: 'filters' }, chips('Distance', RADII.map((r) => [r, `${r} km`]), o.radius, (radius) => app.set({ radius })),
-      h('button', { class: 'chip sort', onclick: () => app.set({ sort: o.sort === 'price' ? 'distance' : 'price' }), 'aria-label': `Sorted by ${o.sort}. Change` }, o.sort === 'price' ? 'Cheapest first' : 'Closest first')),
+      h('button', { class: 'chip sort', onclick: () => app.set({ sort: SORTS[o.sort].next }), 'aria-label': `Sorted by: ${SORTS[o.sort].name}. Change` }, SORTS[o.sort].name)),
     h('div', { class: 'list-meta' }, h('span', null, rows.length === 1 ? '1 station' : `${rows.length} stations`), freshness(app)),
+    rows.length ? h('button', { class: 'car-note', onclick: () => app.go('settings') }, `${o.car.litres} L plus the drive${saves >= 1 ? ` · saves ${dollars(saves)} on the closest` : ''} · `, h('b', null, 'Change')) : h('span'),
     ...(rows.length ? rows.slice(0, 60).map((r) => priceRow(app, r, tier(r.p))) : [empty('None here', `No ${FUEL_NAMES[o.fuel]} within ${o.radius} km of ${o.place.name}.`, o.radius < 50 ? 'Look further' : undefined, () => app.set({ radius: RADII[RADII.indexOf(o.radius) + 1] }))]),
     rows.length > 60 ? h('p', { class: 'note' }, 'Showing the first 60.') : h('span'),
   ];
@@ -87,6 +95,17 @@ export function stationScreen(app: App, code: string): HTMLElement[] {
   const now = Date.now();
   const sells = FUELS.filter((f) => current(s, f, now));
   const fuel = ui.fuel ?? (sells.includes(app.settings.fuel) ? app.settings.fuel : sells[0]);
+  const { car } = app.settings;
+  const about = h('p', { class: 'note' });
+  if (fuel) {
+    const off = car.off[s.brand];
+    const cost = `${dollars(fillCost(car, s.brand, s.prices[fuel]!.p))} for ${car.litres} L${off ? ` with your ${cents(off)} c discount` : ''}.${s.brand === 'Costco' ? ' Members only.' : ''}`;
+    about.textContent = cost;
+    void feed.usual(fuel).then((u) => {
+      const x = usualDiff(u ?? undefined, code, sydneyDay(now));
+      if (u && x !== null) about.textContent = `${cost} ${usualText(x)} (${u.km} km, ${u.days} days to ${niceDay(u.asOf, false)}).`;
+    }, () => undefined);
+  }
   const chart = h('div', { class: 'chart-slot' }, h('div', { class: 'sk chart-sk' }));
   if (fuel) void Promise.all([feed.stationHistory(code), feed.holidays()]).then(([hist, hol]) => {
     const v = hist?.fuels[fuel];
@@ -103,7 +122,7 @@ export function stationScreen(app: App, code: string): HTMLElement[] {
     heading('Prices now', freshness(app)),
     sells.length ? h('div', { class: 'tiles' }, ...sells.map((f) => h('button', { class: f === fuel ? 'tile sel' : 'tile', 'aria-pressed': String(f === fuel), onclick: () => { ui.fuel = f; app.draw(); } },
       h('span', { class: 'sub' }, FUEL_NAMES[f]), h('b', null, cents(s.prices[f]!.p)), h('span', { class: 'sub' }, ageText(now - s.prices[f]!.t))))) : h('p', { class: 'note' }, 'No price reported in the last 90 days.'),
-    ...(fuel ? [heading(`${FUEL_NAMES[fuel]} history`), chips('Period', [[31, '1M'], [183, '6M'], [365, '1Y'], [731, '2Y']], ui.days, (d) => { ui.days = d; app.draw(); }), chart] : []),
+    ...(fuel ? [about, heading(`${FUEL_NAMES[fuel]} history`), chips('Period', [[31, '1M'], [183, '6M'], [365, '1Y'], [731, '2Y']], ui.days, (d) => { ui.days = d; app.draw(); }), chart] : []),
   ];
 }
 
@@ -196,12 +215,44 @@ export function settingsScreen(app: App): HTMLElement[] {
     heading('Theme'),
     chips<Theme>('Theme', [['System', 'Auto'], ['Light', 'Light'], ['Dark', 'Dark'], ['Amoled', 'Black']], app.settings.theme, (theme) => app.set({ theme })),
     app.install ? h('button', { class: 'pill-btn', onclick: () => app.install?.() }, 'Install the app') : h('span'),
+    ...carForm(app),
     heading('The fill-up signal'),
     h('p', { class: 'para' }, 'Sydney petrol jumps every five or six weeks, then falls slowly. The signal reads where the price is in that cycle and estimates the change over the next 7 days. It is an estimate, not a promise.'),
     h('p', { class: 'para' }, 'It appears only where it did well on past prices. Tested on 2020 to 2026, only Sydney petrol did. Public holidays are marked on the charts but not used: over ten years, prices did not reliably rise before them.'),
+    heading('Best value and usually cheap'),
+    h('p', { class: 'para' }, 'Best value adds the fuel you burn to get there and back from the place you chose. It takes the road as 1.3 times the straight line.'),
+    h('p', { class: 'para' }, 'Usually cheap compares a station with the others within 10 km, day by day, for 90 days. Over the last year, stations 3 c or more below the average were still below it the next month about 9 times in 10.'),
     heading('About the prices'),
     h('p', { class: 'para' }, 'Prices come from NSW FuelCheck and are checked every 30 minutes. A price older than 7 days says so, and one older than 90 days is hidden. Always check the price at the pump.'),
     h('p', { class: 'para' }, 'Data: ', h('a', { href: 'https://data.nsw.gov.au/data/dataset/fuel-check', target: '_blank', rel: 'noopener' }, 'NSW Government, FuelCheck'), ', Creative Commons Attribution Share-Alike. Map: © OpenStreetMap contributors. This app is not made or approved by the NSW Government.'),
     h('p', { class: 'para sub' }, `Version ${__APP_VERSION__}. Your saved places stay on this device.`),
+  ];
+}
+
+function carForm(app: App): HTMLElement[] {
+  const { car } = app.settings;
+  const number = (label: string, unit: string, value: number, min: number, max: number, step: number, onPick: (v: number) => void) => {
+    const box = h('input', { type: 'number', inputmode: 'decimal', min, max, step, value, 'aria-label': `${label}, ${unit}` });
+    box.addEventListener('change', () => { const v = box.valueAsNumber; const ok = v >= min && v <= max; box.setAttribute('aria-invalid', String(!ok)); if (ok) onPick(v); });
+    return h('label', { class: 'field' }, h('span', { class: 'grow' }, label), box, h('span', { class: 'sub unit' }, unit));
+  };
+  // Read the car again at each change: these fields save without a redraw.
+  const save = (x: Partial<typeof car>, redraw: boolean) => app.set({ car: { ...app.settings.car, ...x } }, redraw);
+  const brand = h('select', { 'aria-label': 'Brand' }, h('option', { value: '' }, 'Brand'), ...brandsOf(app.live?.stations ?? []).filter((b) => !car.off[b]).map((b) => h('option', { value: b }, b)));
+  const cut = h('input', { type: 'number', inputmode: 'decimal', min: 0.1, max: 50, step: 0.1, value: 4, 'aria-label': 'Discount, cents a litre' });
+  const add = () => {
+    const c = cut.valueAsNumber;
+    if (!brand.value) { brand.focus(); return; }
+    if (!(c >= 0.1 && c <= 50)) { cut.focus(); return; }
+    save({ off: { ...app.settings.car.off, [brand.value]: Math.round(c * 10) } }, true);
+  };
+  return [
+    heading('Your car'),
+    number('Usual fill', 'L', car.litres, 5, 200, 1, (litres) => save({ litres }, false)),
+    number('Fuel use', 'L/100 km', car.use, 1, 40, 0.1, (use) => save({ use }, false)),
+    heading('Your discounts'),
+    ...Object.entries(car.off).sort(([a], [b]) => a.localeCompare(b)).map(([b, v]) => h('div', { class: 'field' }, h('span', { class: 'grow' }, b), h('span', null, `${cents(v)} c/L`),
+      iconBtn('close', `Remove ${b} discount`, () => { const off = { ...app.settings.car.off }; delete off[b]; save({ off }, true); }))),
+    h('div', { class: 'field' }, brand, cut, h('span', { class: 'sub' }, 'c/L'), h('button', { class: 'chip sel', onclick: add }, 'Add')),
   ];
 }
