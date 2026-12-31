@@ -87,6 +87,7 @@ Quota: 48 calls a day is 1,488 in a 31-day month, against a listed 2,500.
 - One snapshot file per Sydney day, overwritten each run: the last one is the day's close. No clean-up job needed.
 - `history/averages.json` is split by fuel (`history/avg-U91.json`), so a phone loads only what it shows.
 - Map tiles are OpenStreetMap. The NSW government map is too busy at town level.
+- The four petrol grades share one signal, the mean of their forecasts: separate ones were no better and sometimes disagreed. Tested on 2020 to 2026 over five areas, only Sydney petrol passed (error 5.1 c/L against 8.8; direction 86%). Diesel and the other areas get no signal.
 - Place search uses the suburbs and postcodes of stations, so a suburb with no station is not found.
 
 ## Needed from the owner
