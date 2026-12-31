@@ -19,6 +19,7 @@ export function stamp(now) {
 async function newToken(env) {
   const r = await fetch(`${API}/oauth/client_credential/accesstoken?grant_type=client_credentials`, {
     headers: { Authorization: `Basic ${btoa(`${env.NSW_API_KEY}:${env.NSW_API_SECRET}`)}` },
+    redirect: 'manual',
   });
   if (!r.ok) throw new Error(`Token request failed: HTTP ${r.status}`);
   const t = await r.json();
@@ -33,6 +34,7 @@ const getPrices = (env, token, now) => fetch(`${API}/FuelPriceCheck/v1/fuel/pric
     Authorization: `Bearer ${token}`, apikey: env.NSW_API_KEY, transactionid: crypto.randomUUID(), requesttimestamp: stamp(now),
     'Content-Type': 'application/json; charset=utf-8',
   },
+  redirect: 'manual', // Never carry the key to another address.
 });
 
 /** An error page can come with status 200: the real list starts like this and is far bigger. */

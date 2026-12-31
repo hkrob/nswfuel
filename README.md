@@ -13,7 +13,7 @@ The cheapest petrol and diesel near you in New South Wales, as an installable we
 | Part | What it does |
 |---|---|
 | `src/` | The app: TypeScript, Vite, Leaflet. Cloudflare Pages builds it on every push to `main`. |
-| `worker/` | Worker `nswfuel-prices`: copies the NSW price list to R2 every 30 minutes. Emails the owner when prices stop for 3 hours or the nightly job for 30. |
+| `worker/` | Worker `nswfuel-prices`: copies the NSW price list to R2 every 30 minutes. Emails the owner when prices stop for 3 hours or the nightly job for 36. |
 | `pipeline/` | Nightly GitHub job: monthly NSW files and our daily snapshots in, history and signal files out. |
 | R2 bucket `nswfuel` | The data, public at `https://nswfuel-data.robcloud.org`. |
 
@@ -33,7 +33,7 @@ The design and the evidence for the signal are in `docs/superpowers/specs/`.
 npm install
 npm run dev
 npm test                                          # app and Worker
-pip install -r pipeline/requirements.txt openpyxl
+pip install -r pipeline/requirements.txt       # made from requirements.in: see its first lines
 python -m pytest pipeline
 python pipeline/build.py --local out              # real history into out/; needs out/live/latest.json for the station files
 npm run build && node scripts/browser_check.cjs out shots   # needs Playwright

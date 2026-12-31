@@ -8,8 +8,8 @@ export const LAST_ERROR = 'last-error';
 const FROM = { email: 'nswfuel@robcloud.org', name: 'NSW Fuel' };
 export const CHECKS = [
   { id: 'prices', file: 'live/latest.json', hours: 3, what: 'Live prices', look: 'Cloudflare dashboard, Workers, nswfuel-prices, Logs' },
-  // Every 24 hours, and GitHub can start it hours late.
-  { id: 'nightly', file: 'signal.json', hours: 30, what: 'The nightly history job', look: 'https://github.com/hkrob/nswfuel/actions/workflows/nightly.yml' },
+  // Every 24 hours, and GitHub has started it 6 hours late.
+  { id: 'nightly', file: 'signal.json', hours: 36, what: 'The nightly history job', look: 'https://github.com/hkrob/nswfuel/actions/workflows/nightly.yml' },
 ];
 
 export async function watch(env, now) {
@@ -30,7 +30,7 @@ export async function watch(env, now) {
       lines.push(`${c.what}: ${file ? `no update for ${Math.floor(age / HOUR)} hours` : 'the file is missing'}.${error ? `\nLast error: ${error}` : ''}\nLook at: ${c.look}`);
     } else if (was[c.id]) lines.push(`${c.what}: working again.`);
   }
-  if (!saved) lines.push('Failure emails are on. You get one when live prices stop for 3 hours, or when the nightly job has not finished for 30 hours.');
+  if (!saved) lines.push('Failure emails are on. You get one when live prices stop for 3 hours, or when the nightly job has not finished for 36 hours.');
   if (!lines.length) return;
   await env.EMAIL.send({ from: FROM, to: env.ALERT_TO, subject: bad ? 'NSW Fuel: the data has stopped' : saved ? 'NSW Fuel: working again' : 'NSW Fuel: failure emails are on', text: `${lines.join('\n\n')}\n\nhttps://nswfuel.robcloud.org\n` });
   // Saved after the email: when sending fails, the next run tries again.

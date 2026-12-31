@@ -19,6 +19,10 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' })
 const SIGNAL = { asOf: today, areas: { Sydney: { petrol: { signal: 'up', change: 84, right: { up: 0.82, down: 0.93 }, direction: 0.86 } } } };
 const SCORES = { areas: { Sydney: { petrol: [['2027-01-05', 'down', -62, -80], ['2027-01-06', 'flat', -11, 40], ['2027-01-07', 'up', 45, -12], ['2027-01-08', 'up', 84, 91], ['2027-01-16', 'up', 60, null]] } } };
 
+// The browser runs below have no service worker, so check here that it holds the whole app: without this list it can't start offline.
+const sw = fs.readFileSync(`${dist}/sw.js`, 'utf8');
+for (const f of ['index.html', ...fs.readdirSync(`${dist}/assets`).filter((x) => /\.(js|css)$/.test(x)).map((x) => `assets/${x}`), 'fonts/lato_regular.woff2']) assert.ok(sw.includes(`"${f}"`), `not kept for offline use: ${f}`);
+
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   await new Promise((ok) => server.listen(4180, ok));

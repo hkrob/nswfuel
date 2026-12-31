@@ -34,8 +34,8 @@ describe('failure email', () => {
     expect(s.sent.slice(2).map((m) => m.subject)).toEqual(['NSW Fuel: working again']);
   });
   it('reports a missing file and a late nightly job', async () => {
-    const s = setup({ 'live/latest.json': null, 'signal.json': 31 }); await s.at(0);
-    expect(s.sent[0].text).toMatch(/missing[\s\S]*no update for 31 hours/);
+    const s = setup({ 'live/latest.json': null, 'signal.json': 37 }); await s.at(0);
+    expect(s.sent[0].text).toMatch(/missing[\s\S]*no update for 37 hours/);
   });
   it('tries again when the email could not be sent', async () => {
     const s = setup({ ...fine(), 'signal.json': 40 });

@@ -247,7 +247,7 @@ export function settingsScreen(app: App): HTMLElement[] {
     heading('About the prices'),
     h('p', { class: 'para' }, 'Prices come from NSW FuelCheck and are checked every 30 minutes. A price older than 7 days says so, and one older than 90 days is hidden. Always check the price at the pump.'),
     h('p', { class: 'para' }, 'Data: ', h('a', { href: 'https://data.nsw.gov.au/data/dataset/fuel-check', target: '_blank', rel: 'noopener' }, 'NSW Government, FuelCheck'), ', Creative Commons Attribution Share-Alike. Map: © OpenStreetMap contributors. This app is not made or approved by the NSW Government.'),
-    h('p', { class: 'para sub' }, `Version ${__APP_VERSION__}. Your saved places stay on this device.`),
+    h('p', { class: 'para sub' }, `Version ${__APP_VERSION__}. Your places, car and location stay on this device, but OpenStreetMap sees which part of the map you load.`),
   ];
 }
 

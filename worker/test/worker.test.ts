@@ -9,7 +9,8 @@ function setup(answers: { token?: string; prices: [number, string][] }, saved: s
   const kv = new Map(saved ? [['token', saved]] : []);
   const puts: string[] = [];
   const calls: { url: string; auth: string }[] = [];
-  vi.stubGlobal('fetch', async (url: string, o: { headers: Record<string, string> }) => {
+  vi.stubGlobal('fetch', async (url: string, o: { headers: Record<string, string>; redirect: string }) => {
+    expect(o.redirect).toBe('manual');
     calls.push({ url, auth: o.headers.Authorization });
     if (url.includes('accesstoken')) return Response.json({ access_token: 'new', expires_in: '43199' });
     const [status, body] = answers.prices.shift()!;
@@ -42,7 +43,7 @@ describe('price worker', () => {
     expect(s.kv.get('token')).toBe('new');
   });
   it('keeps the last list when the answer is an error or not a price list', async () => {
-    for (const a of [[500, ''], [200, '<html>Sorry</html>'], [200, good.slice(0, -5)]] as [number, string][]) {
+    for (const a of [[500, ''], [302, ''], [200, '<html>Sorry</html>'], [200, good.slice(0, -5)]] as [number, string][]) {
       const s = setup({ prices: [a] }, 'old');
       await expect(run(s.env, now)).rejects.toThrow();
       expect(s.puts).toEqual([]);
