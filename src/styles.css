@@ -101,6 +101,12 @@ nav { display: flex; padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); }
 .field input, .field select { height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--key); min-width: 0; }
 .field input { width: 84px; text-align: right; font-size: 16px; } .field select { flex: 1; font-size: 16px; }
 .field input[aria-invalid='true'] { outline: 2px solid var(--high); }
+.field input.wide, .field select.wide { flex: none; width: 170px; text-align: left; }
+.pill-btn.flat { margin: 0; } .pill-btn.quiet { background: var(--key); color: var(--accent); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 24px 0; } .actions .pill-btn { margin: 0; }
+.sheet-title { font-size: 20px; font-weight: 300; padding: 8px; }
+.sub.block { display: block; }
+.chips.center { justify-content: center; }
 .unit { width: 62px; } .field .icon-btn { margin-right: -12px; }
 
 /* ---- Station, trends, saved, settings */
@@ -182,13 +188,29 @@ th:first-child { text-align: left; } thead th { color: var(--subtext); font-size
 .snack { pointer-events: auto; display: flex; align-items: center; gap: 8px; width: 100%; max-width: 520px; min-height: 48px; padding: 6px 8px 6px 16px; border-radius: 10px; background: var(--text); color: var(--bg); font-size: 14px; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3); }
 .snack button { padding: 10px 12px; font-weight: 700; text-decoration: underline; }
 
-@media (min-width: 900px) {
-  .frame { max-width: 1280px; flex-direction: row-reverse; }
-  nav { flex-direction: column; justify-content: center; gap: 14px; width: 88px; padding: 0; }
+/* Feedback on touch at once, and on hover where there is a mouse. */
+button { touch-action: manipulation; }
+.chip:active, .pick:active, .tile:active, .signal:active, .pill-btn:active { opacity: 0.6; }
+@media (hover: hover) {
+  .row:hover, .link-row:hover, .icon-btn:hover, .chip:not(.sel):hover { background: color-mix(in srgb, var(--shade) 60%, transparent); }
+  .pick:hover, .tile:hover, .signal:hover, .pill-btn:hover { filter: brightness(1.06); }
+}
+.pin.open { z-index: 1000 !important; }
+.pin.open span { background: var(--accent); color: var(--onAccent); }
+.pin.open::after { border-top-color: var(--accent); }
+
+/* Tablets, phones on their side, and desktops: the map fills what the list leaves. main.ts uses the same width. */
+@media (min-width: 700px) {
+  .frame { max-width: none; flex-direction: row-reverse; --side: clamp(372px, 34vw, 440px); }
+  nav { flex-direction: column; justify-content: center; gap: 14px; width: 84px; padding: 0; }
   .nav-item { flex: none; }
-  .near { display: grid; grid-template-columns: 420px 1fr; grid-template-rows: auto 1fr; }
-  .near-top { grid-area: 1 / 1; } .near-list { grid-area: 2 / 1; } .map-box { grid-area: 1 / 2 / 3 / 3; margin: 12px 12px 12px 0; }
+  .near { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .near-top { grid-area: 1 / 1; min-width: 0; } .near-list { grid-area: 2 / 1; min-width: 0; } .map-box { grid-area: 1 / 2 / 3 / 3; margin: 12px 12px 12px 0; }
   .view.scroll { max-width: 860px; margin: 0 auto; padding-top: 12px; }
+  main.beside > .view.scroll { max-width: none; width: var(--side); margin: 0; padding-top: 0; }
+  main.beside .near-top, main.beside .near-list { visibility: hidden; }
   .sheet { margin: auto; border-radius: 24px; }
   .snack-slot { bottom: 20px; }
 }
+@media (min-width: 700px) and (max-width: 819px) { .frame { --side: 340px; } nav { width: 72px; } }
+@media (min-width: 700px) and (max-height: 480px) { nav { gap: 2px; } .nav-pill { height: 28px; } }

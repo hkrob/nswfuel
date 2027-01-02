@@ -5,6 +5,7 @@ The cheapest petrol and diesel near you in New South Wales, as an installable we
 - **Nearby:** map and list around you or a suburb. Best value counts your fill, your discounts and the drive there.
 - **Usually cheap:** how a station compares with the others within 10 km over 90 days.
 - **Station:** all fuels, directions, and daily prices for two years.
+- **Log:** your fill-ups, and what you saved against the stations nearby. Stays on the device; one CSV file is the backup.
 - **Trends:** daily averages since August 2016, by area, brand and fuel.
 - **Signal:** "Fill up now" or "Wait", from Sydney's price cycle. Shown only where it passed a test on past prices, with a scorecard of how each one turned out.
 

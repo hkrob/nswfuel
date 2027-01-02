@@ -3,16 +3,18 @@ import './styles.css';
 import { registerSW } from 'virtual:pwa-register';
 import type { App, Tab } from './app';
 import * as feed from './data/feed';
+import { loadFills, saveFills } from './data/fills';
 import type { LatLon } from './data/geo';
 import { inNsw, metres } from './data/geo';
 import { loadSettings, samePlace, saveSettings } from './data/settings';
 import { protectAfterSave } from './data/protect';
 import type { IconName } from './ui/dom';
 import { h, icon, keepFocus } from './ui/dom';
+import { logScreen } from './ui/log';
 import { FuelMap } from './ui/map';
 import { nearbyList, nearbyTop, savedScreen, settingsScreen, stationScreen, trendsScreen } from './ui/screens';
 
-const TABS: [Tab, string, IconName][] = [['nearby', 'Nearby', 'fuel'], ['trends', 'Trends', 'chart'], ['saved', 'Saved', 'star']];
+const TABS: [Tab, string, IconName][] = [['nearby', 'Nearby', 'fuel'], ['trends', 'Trends', 'chart'], ['log', 'Log', 'log'], ['saved', 'Saved', 'star']];
 const REFRESH = 5 * 60_000;
 
 // ---------------------------------------------------------------- Shell
@@ -25,7 +27,10 @@ const list = h('div', { class: 'near-list scroll' });
 const near = h('div', { class: 'view near' }, top, mapBox, list);
 const page = h('div', { class: 'view scroll' });
 const snack = h('div', { class: 'snack-slot', 'aria-live': 'polite' });
-root.append(h('div', { class: 'frame' }, h('main', null, near, page), snack, nav));
+const main = h('main', null, near, page);
+root.append(h('div', { class: 'frame' }, main, snack, nav));
+/** Room for the map beside everything else: then a station opens next to it, not over it. The same width as in styles.css. */
+const roomy = matchMedia('(min-width: 700px)');
 
 let map: FuelMap | null = null;
 let shown = '';
@@ -54,6 +59,15 @@ const app: App = {
   failed: false,
   signal: null,
   usual: {},
+  fills: loadFills(),
+  setFills(f) {
+    const more = f.length > app.fills.length;
+    app.fills = f;
+    if (!saveFills(f)) say('Could not store the log on this device');
+    else if (more) void protectAfterSave();
+    app.draw();
+  },
+  say: (...a) => say(...a),
   install: null,
   set(s, redraw = true) { app.settings = { ...app.settings, ...s }; saveSettings(app.settings); if (redraw) app.draw(); },
   setPlace(place) { moved = null; list.scrollTop = listTop = 0; app.set({ place }); },
@@ -105,34 +119,48 @@ list.addEventListener('scroll', () => { if (!near.hidden) listTop = list.scrollT
 const draw = keepFocus(root, () => {
   applyTheme();
   const r = route(), code = onStation();
-  const tab: Tab = code ? 'nearby' : (['trends', 'saved', 'settings'] as const).find((t) => t === r) ?? 'nearby';
+  const tab: Tab = code ? 'nearby' : (['trends', 'log', 'saved', 'settings'] as const).find((t) => t === r) ?? 'nearby';
   nav.replaceChildren(...TABS.map(([t, name, i]) => h('button', { class: t === tab && !code ? 'nav-item sel' : 'nav-item', 'aria-current': t === tab && !code ? 'page' : undefined, onclick: () => goTo(t) }, h('span', { class: 'nav-pill' }, icon(i)), name)));
   const { fuel } = app.settings;
   if (!app.usual[fuel]) void feed.usual(fuel).then((u) => { if (u && !app.usual[fuel]) { app.usual[fuel] = u; if (route() === 'nearby') app.draw(); } }, () => undefined);
   const isNear = tab === 'nearby' && !code;
-  near.hidden = !isNear;
+  const beside = !!code && roomy.matches;
+  main.classList.toggle('beside', beside);
+  near.hidden = !isNear && !beside;
   page.hidden = isNear;
   if (isNear) {
     top.replaceChildren(...nearbyTop(app));
     list.replaceChildren(...nearbyList(app));
+  } else {
+    page.replaceChildren(...(code ? stationScreen(app, code) : tab === 'trends' ? trendsScreen(app) : tab === 'log' ? logScreen(app) : tab === 'saved' ? savedScreen(app) : settingsScreen(app)));
+  }
+  if (isNear || beside) drawMap(code);
+  if (shown !== r) { shown = r; page.scrollTop = 0; if (isNear) list.scrollTop = listTop; }
+});
+
+let mapTurn = 0;
+/** After the list is on screen: the pins take longest, and a tap must show its result at once. */
+function drawMap(code?: string) {
+  const turn = ++mapTurn;
+  requestAnimationFrame(() => setTimeout(() => {
+    if (turn !== mapTurn || near.hidden) return;
     if (!map) {
       map = new FuelMap(app.settings.place, (s) => app.open(s.code), (c) => { moved = c; here.hidden = metres(c, app.settings.place) < app.settings.radius * 500; });
       mapBox.append(map.el, here, locateBtn);
     }
     map.attached();
     map.update(app.live?.stations ?? [], app.settings.fuel, app.settings.place, app.settings.radius);
+    map.select(app.live?.stations.find((s) => s.code === code) ?? null);
     here.hidden = !moved || metres(moved, app.settings.place) < app.settings.radius * 500;
-  } else {
-    page.replaceChildren(...(code ? stationScreen(app, code) : tab === 'trends' ? trendsScreen(app) : tab === 'saved' ? savedScreen(app) : settingsScreen(app)));
-  }
-  if (shown !== r) { shown = r; page.scrollTop = 0; if (isNear) list.scrollTop = listTop; }
-});
+  }));
+}
 
 // ---------------------------------------------------------------- Life cycle
 
 addEventListener('hashchange', () => draw());
 addEventListener('online', () => void app.refresh());
 dark.addEventListener('change', () => draw());
+roomy.addEventListener('change', () => draw());
 new ResizeObserver(() => map?.attached()).observe(mapBox);
 
 let tried = 0;
@@ -149,7 +177,7 @@ addEventListener('beforeinstallprompt', (e) => {
   app.install = () => { app.install = null; void (e as Event & { prompt(): Promise<void> }).prompt(); draw(); };
 });
 // An installed app is one that Chrome will protect: a good moment, once something is saved.
-addEventListener('appinstalled', () => { if (app.settings.places.length || app.settings.stations.length) void protectAfterSave(); });
+addEventListener('appinstalled', () => { if (app.settings.places.length || app.settings.stations.length || app.fills.length) void protectAfterSave(); });
 
 if ('serviceWorker' in navigator) {
   const update = registerSW({

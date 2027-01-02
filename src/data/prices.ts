@@ -45,7 +45,8 @@ export function sydneyTime(s: string): number {
   return Date.parse(`${day}T${time}Z`) - off;
 }
 /** Today's date in Sydney, as 2026-12-31. */
-export const sydneyDay = (t: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(t);
+const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }); // Slow to make, quick to use.
+export const sydneyDay = (t: number) => dayFormat.format(t);
 
 export const titleCase = (s: string) => s.toLowerCase().replace(/(^|[\s\-'(])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase()).replace(/\bMc([a-z])/g, (_, c: string) => `Mc${c.toUpperCase()}`);
 

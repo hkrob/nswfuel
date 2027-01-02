@@ -11,6 +11,7 @@ import type { Theme } from '../data/settings';
 import { RADII, samePlace } from '../data/settings';
 import { lineChart } from './chart';
 import { chips, empty, h, heading, icon, iconBtn, keepFocus, skeleton } from './dom';
+import { openFill } from './log';
 import { openPlaces } from './places';
 
 const slot = (i: number) => `var(--series-${i + 1})`;
@@ -119,7 +120,9 @@ export function stationScreen(app: App, code: string): HTMLElement[] {
     bar,
     h('h1', { class: 'title' }, name),
     h('p', { class: 'addr' }, s.address),
-    h('a', { class: 'pill-btn', href: directionsUrl(s), target: '_blank', rel: 'noopener' }, icon('directions', 20), 'Directions'),
+    h('div', { class: 'actions' },
+      h('a', { class: 'pill-btn', href: directionsUrl(s), target: '_blank', rel: 'noopener' }, icon('directions', 20), 'Directions'),
+      h('button', { class: 'pill-btn quiet', onclick: () => openFill(app, s) }, icon('add', 20), 'Log a fill-up')),
     heading('Prices now', freshness(app)),
     sells.length ? h('div', { class: 'tiles' }, ...sells.map((f) => h('button', { class: f === fuel ? 'tile sel' : 'tile', 'aria-pressed': String(f === fuel), onclick: () => { ui.fuel = f; app.draw(); } },
       h('span', { class: 'sub' }, FUEL_NAMES[f]), h('b', null, cents(s.prices[f]!.p)), h('span', { class: 'sub' }, ageText(now - s.prices[f]!.t))))) : h('p', { class: 'note' }, 'No price reported in the last 90 days.'),
@@ -249,7 +252,7 @@ export function settingsScreen(app: App): HTMLElement[] {
     heading('About the prices'),
     h('p', { class: 'para' }, 'Prices come from NSW FuelCheck and are checked every 30 minutes. A price older than 7 days says so, and one older than 90 days is hidden. Always check the price at the pump.'),
     h('p', { class: 'para' }, 'Data: ', h('a', { href: 'https://data.nsw.gov.au/data/dataset/fuel-check', target: '_blank', rel: 'noopener' }, 'NSW Government, FuelCheck'), ', Creative Commons Attribution Share-Alike. Map: © OpenStreetMap contributors. This app is not made or approved by the NSW Government.'),
-    h('p', { class: 'para sub' }, `Version ${__APP_VERSION__}. Your places, car and location stay on this device, but OpenStreetMap sees which part of the map you load.`),
+    h('p', { class: 'para sub' }, `Version ${__APP_VERSION__}. Your places, car, log and location stay on this device, but OpenStreetMap sees which part of the map you load.`),
   ];
 }
 
@@ -261,9 +264,9 @@ function savedData(): HTMLElement {
     box.replaceChildren(
       heading('Saved data'),
       h('div', { class: 'field' }, h('span', { class: 'grow', role: 'status' }, safe ? 'Protected' : 'Not protected'), safe ? '' : h('button', { class: 'chip sel', onclick: () => void protect().then((ok) => show(ok, !ok)) }, 'Protect')),
-      h('p', { class: 'note small' }, safe ? 'The browser will not delete your places, car and discounts to save space.'
+      h('p', { class: 'note small' }, safe ? 'The browser will not delete your places, car and log to save space.'
         : refused ? 'The browser said no. Install the app, or allow persistent storage in the browser\'s settings for this site. Then try again.'
-          : 'The browser can delete your places, car and discounts when the device is low on space.'));
+          : 'The browser can delete your places, car and log when the device is low on space.'));
   };
   void isProtected().then((safe) => show(safe));
   return box;

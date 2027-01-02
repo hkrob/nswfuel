@@ -73,6 +73,9 @@ for (const f of ['index.html', ...fs.readdirSync(`${dist}/assets`).filter((x) =>
     await p.click('[aria-label="Save this station"]'); await p.waitForSelector('.plot svg');
     const box = await p.locator('.plot').boundingBox();
     await p.mouse.move(box.x + box.width * 0.6, box.y + 80); assert.ok(await p.isVisible('.tip')); await shot('station'); await wide('station');
+    assert.equal(await p.isVisible('.map-box'), viewport.width >= 700, 'the map stays beside a station when there is room');
+    if (viewport.width >= 700) await p.waitForSelector('.pin.open');
+    else { await p.setViewportSize({ width: viewport.height, height: viewport.width }); await p.waitForSelector('.pin.open'); await shot('landscape'); await wide('landscape'); await p.setViewportSize(viewport); await p.waitForFunction(() => !document.querySelector('.map-box').offsetParent); }
     await p.click('[aria-label="Back"]'); await p.waitForSelector('.near-list .row');
     await p.click('nav >> text=Trends'); await p.waitForSelector('.plot svg'); await p.waitForTimeout(200); await shot('trends'); await wide('trends');
     await p.waitForSelector('.score'); assert.deepEqual(await p.$$eval('.score', (e) => e.map((x) => [...x.querySelectorAll('tbody tr')].map((r) => r.lastChild.textContent))), [['82%', '93%'], ['waiting', '✓ right', '✗ wrong', '✓ right']]);
@@ -80,6 +83,20 @@ for (const f of ['index.html', ...fs.readdirSync(`${dist}/assets`).filter((x) =>
     await p.locator('.score').last().scrollIntoViewIfNeeded(); await shot('score'); await wide('score');
     await p.click('text=Brands in Sydney'); await p.waitForSelector('.key-chip'); await p.click('.chip:text-is("All")'); await p.waitForTimeout(400); await shot('brands');
     await p.click('text=Fuels in Sydney'); await p.waitForTimeout(600); assert.equal(await p.locator('.key-chip').count(), 5); await p.click('summary'); await p.waitForSelector('.table tbody tr'); assert.ok(await p.locator('.table tbody tr').count() > 20); await shot('fuels');
+    await p.click('nav >> text=Log'); await p.waitForSelector('text=No fill-ups yet'); await p.click('button:text-is("Log a fill-up")');
+    await p.fill('[aria-label="Station or suburb"]', '7-eleven parra'); await p.click('.sheet-list .link-row');
+    await p.click('button:text-is("Save")'); assert.equal(await p.getAttribute('[aria-label="Litres"]', 'aria-invalid'), 'true');
+    await p.fill('[aria-label="Litres"]', '42.5'); await p.fill('[aria-label="Price, cents a litre"]', '1.805'); await shot('fill'); await p.click('button:text-is("Save")');
+    await p.waitForSelector('text=1 of 1 compared'); assert.match(await p.textContent('.view.scroll .row .dist'), /\$76\.71\$[\d.]+ (saved|over)/);
+    await p.click('text=Add'); await p.click('.sheet-list .link-row'); await p.fill('[aria-label="Date"]', '2026-11-10'); await p.fill('[aria-label="Litres"]', '30'); await p.fill('[aria-label="Price, cents a litre"]', '225.9'); await p.click('button:text-is("Save")');
+    await p.waitForSelector('text=2 of 2 compared'); await shot('log'); await wide('log');
+    const [file] = await Promise.all([p.waitForEvent('download'), p.click('text=Export a backup')]).catch(() => [null]);
+    if (file) {
+      const csv = fs.readFileSync(await file.path(), 'utf8'); assert.match(csv, /42\.5,180\.5/);
+      await p.click('.view.scroll .row >> nth=0'); await p.click('button:text-is("Delete")'); await p.waitForSelector('text=1 of 1 compared');
+      const [pick] = await Promise.all([p.waitForEvent('filechooser'), p.click('text=Import a backup')]); await pick.setFiles({ name: 'x.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+      await p.waitForSelector('text=2 of 2 compared'); await p.waitForSelector('text=1 added');
+    }
     await p.click('nav >> text=Saved'); await p.waitForSelector('.saved-row'); assert.equal(await p.locator('.saved-row').count(), 2); await shot('saved'); await wide('saved');
     await p.click('nav >> text=Nearby'); await p.click('[aria-label="Settings"]'); await p.waitForSelector('.para');
     await p.selectOption('[aria-label="Brand"]', '7-Eleven'); await p.click('text=Add'); await p.waitForSelector('[aria-label="Remove 7-Eleven discount"]');
@@ -98,6 +115,6 @@ for (const f of ['index.html', ...fs.readdirSync(`${dist}/assets`).filter((x) =>
     await ctx.close();
     console.log(`${name} ok`);
   };
-  await Promise.all([run('phone-light', { width: 390, height: 844 }, 'Light', 'light'), run('phone-dark', { width: 360, height: 740 }, 'System', 'dark'), run('desktop', { width: 1280, height: 800 }, 'Dark', 'dark')]);
+  await Promise.all([run('phone-light', { width: 390, height: 844 }, 'Light', 'light'), run('phone-dark', { width: 360, height: 740 }, 'System', 'dark'), run('tablet', { width: 820, height: 1180 }, 'Light', 'light'), run('desktop', { width: 1680, height: 900 }, 'Dark', 'dark')]);
   await browser.close(); server.close();
 })().catch((e) => { console.error(e); process.exit(1); });
